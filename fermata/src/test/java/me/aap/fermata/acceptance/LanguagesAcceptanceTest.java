@@ -22,7 +22,7 @@ import javax.xml.parsers.DocumentBuilderFactory;
 
 import me.aap.fermata.ui.activity.MainActivityPrefs.Lang;
 
-/** Acceptance oracle: Turkish, German and Italian are selectable and fully translated. */
+/** Acceptance oracle: Turkish, German, Italian and Korean are selectable and fully translated. */
 public class LanguagesAcceptanceTest {
 	private static final String[] RES_DIRS = {
 			"fermata/src/main/res", "depends/utils/src/main/res", "modules/audiobook/src/main/res",
@@ -37,12 +37,18 @@ public class LanguagesAcceptanceTest {
 
 	@Test public void languageListOffersTheThreeNewLanguagesAfterTheExistingSix() {
 		List<Lang> values = Lang.getValues();
-		assertEquals(9, values.size());
+		assertEquals(10, values.size());
 		assertEquals(List.of(Lang.EN, Lang.VI, Lang.RU, Lang.ES, Lang.PT, Lang.ZH_TW), values.subList(0, 6));
 		assertTrue(values.contains(Lang.TR));
 		assertTrue(values.contains(Lang.DE));
 		assertTrue(values.contains(Lang.IT));
+		assertTrue(values.contains(Lang.KO));
 	}
+
+	/** Korean has no voice command grammar (vcmd_*): those fall back to English on purpose. */
+	@Test public void koreanHasExactlyTheEnglishKeys() throws Exception { keyParity("ko", "vcmd_"); }
+	@Test public void koreanKeepsPlaceholdersAndEscaping() throws Exception { wellFormed("ko"); }
+	@Test public void koreanIsActuallyTranslated() throws Exception { translated("ko"); }
 
 	@Test public void turkishHasExactlyTheEnglishKeys() throws Exception { keyParity("tr"); }
 	@Test public void germanHasExactlyTheEnglishKeys() throws Exception { keyParity("de"); }
@@ -58,7 +64,7 @@ public class LanguagesAcceptanceTest {
 
 	@Test public void locationPermissionCopyReplacesTheBackgroundRecordingToggleInEveryLanguage() throws Exception {
 		String[] locales = {"values", "values-vi", "values-ru", "values-es", "values-pt",
-				"values-zh-rTW", "values-tr", "values-de", "values-it"};
+				"values-zh-rTW", "values-tr", "values-de", "values-it", "values-ko"};
 		String[] required = {"location_always_title", "location_always_sub", "location_background_disclosure",
 				"location_allow_now", "location_skip", "location_state_missing", "location_state_while_using",
 				"location_state_always", "location_background_lower_message", "location_open_settings", "location_keep"};
@@ -76,7 +82,7 @@ public class LanguagesAcceptanceTest {
 
 	@Test public void staleBackgroundLocationMessageIsTranslatedAndTapActionCopyIsRemoved() throws Exception {
 		String[] locales = {"values", "values-vi", "values-ru", "values-es", "values-pt",
-				"values-zh-rTW", "values-tr", "values-de", "values-it"};
+				"values-zh-rTW", "values-tr", "values-de", "values-it", "values-ko"};
 		Map<String, Entry> english = load(new File(root(), "fermata/src/main/res/values"));
 		for (String locale : locales) {
 			Map<String, Entry> strings = load(new File(root(), "fermata/src/main/res/" + locale));
@@ -96,7 +102,7 @@ public class LanguagesAcceptanceTest {
 
 	@Test public void readinessLabelsAreTranslatedForEverySupportedLanguage() throws Exception {
 		String[] locales = {"values", "values-vi", "values-ru", "values-es", "values-pt",
-				"values-zh-rTW", "values-tr", "values-de", "values-it"};
+				"values-zh-rTW", "values-tr", "values-de", "values-it", "values-ko"};
 		String[] required = {"readiness_title", "readiness_subtitle", "readiness_accessibility",
 				"readiness_battery", "readiness_battery_exempt", "readiness_battery_managed",
 				"readiness_connection_disconnected", "readiness_connection_connected",
@@ -124,7 +130,7 @@ public class LanguagesAcceptanceTest {
 	/** Phone Apps page, guides and Readiness groups: every key in every language, translated, same placeholders. */
 	@Test public void phoneAppsGuidesAndReadinessGroupsAreTranslatedForEverySupportedLanguage() throws Exception {
 		String[] locales = {"values", "values-vi", "values-ru", "values-es", "values-pt",
-				"values-zh-rTW", "values-tr", "values-de", "values-it"};
+				"values-zh-rTW", "values-tr", "values-de", "values-it", "values-ko"};
 		String[] required = {"readiness_group_playback", "readiness_group_android_auto", "readiness_group_location",
 				"readiness_group_ok", "readiness_group_optional_off", "readiness_needs_attention",
 				"readiness_some_issues", "car_apps_settings_enable", "car_apps_status_ready_root",
@@ -159,9 +165,12 @@ public class LanguagesAcceptanceTest {
 		}
 	}
 
-	private static void keyParity(String locale) throws Exception {
+	private static void keyParity(String locale) throws Exception { keyParity(locale, null); }
+
+	private static void keyParity(String locale, String skipPrefix) throws Exception {
 		for (String res : RES_DIRS) {
 			Map<String, Entry> en = load(new File(root(), res + "/values"));
+			if (skipPrefix != null) en.keySet().removeIf(k -> k.startsWith(skipPrefix));
 			if (en.isEmpty()) continue;
 			File dir = new File(root(), res + "/values-" + locale);
 			assertTrue("missing " + dir, dir.isDirectory());

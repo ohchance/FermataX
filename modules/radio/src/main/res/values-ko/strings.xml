@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="radio_popular">인기</string>
+    <string name="radio_top_voted">최다 추천</string>
+    <string name="radio_countries">국가</string>
+    <string name="radio_tags">태그</string>
+    <string name="radio_station_count">방송국 %1$d개</string>
+    <string name="radio_add_source">라디오 소스 추가</string>
+    <string name="radio_edit_source">라디오 소스 편집</string>
+    <string name="radio_source_name">방송국 이름</string>
+    <string name="radio_source_url">스트림 URL</string>
+    <string name="radio_source_add_failed">라디오 소스를 저장하지 못했습니다: %1$s</string>
+    <string name="radio_languages">언어</string>
+    <string name="radio_near_you">내 주변</string>
+    <string name="radio_load_more">더 보기</string>
+</resources>

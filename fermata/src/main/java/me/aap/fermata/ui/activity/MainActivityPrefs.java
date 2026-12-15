@@ -369,7 +369,7 @@ public interface MainActivityPrefs
 		HR,
 		JA,
 		ZH_TW(Locale.TRADITIONAL_CHINESE),
-		KO,
+		KO(Locale.KOREAN),
 		FR(Locale.FRENCH),
     RO,
 		AR,
@@ -378,7 +378,7 @@ public interface MainActivityPrefs
     ;
 
 		private static final List<Lang> values = List.of(values());
-		private static final List<Lang> SUPPORTED_VALUES = List.of(EN, VI, RU, ES, PT, ZH_TW, TR, DE, IT);
+		private static final List<Lang> SUPPORTED_VALUES = List.of(EN, VI, RU, ES, PT, ZH_TW, TR, DE, IT, KO);
 		private static final Map<String, Lang> nameToValue = new HashMap<>();
 		public final Locale locale;
 

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Kept as base resources while legacy locale packs still carry their translations. -->
+    <string name="phone_header_nothing_playing">재생 중인 항목 없음</string>
+    <string name="phone_header_aa_disconnect">AA 연결 끊김</string>
+    <string name="phone_header_aa_connected">AA 연결됨</string>
+    <string name="phone_open_on_car_strip_title">차량에서 열기</string>
+</resources>

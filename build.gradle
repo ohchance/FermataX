@@ -58,7 +58,7 @@ subprojects {
             vectorDrawables.useSupportLibrary = true
             testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
             // only the languages the app is translated to: a library string in any other would mix languages
-            resConfigs 'en', 'ru', 'it', 'tr', 'de', 'pt', 'vi', 'zh_TW', 'es'
+            resConfigs 'en', 'ru', 'it', 'tr', 'de', 'pt', 'vi', 'zh_TW', 'es', 'ko'
         }
 
         if (isDynFeature) {
