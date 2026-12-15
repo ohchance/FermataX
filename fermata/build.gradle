@@ -69,7 +69,8 @@ android {
 
         debug {
             debuggable true
-            applicationIdSuffix '.debug'
+            // No '.debug' suffix: debug builds use the release package id, so a debug and a
+            // release build cannot be installed side by side (different signing keys).
             resValue "string", "app_name_auto", "@string/app_name_auto_debug"
             resValue "string", "app_name_mobile", "@string/app_name_mobile_debug"
             resValue "string", "media_service_name_auto", "@string/media_service_name_auto_debug"

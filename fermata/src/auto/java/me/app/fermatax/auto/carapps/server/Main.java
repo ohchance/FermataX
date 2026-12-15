@@ -244,7 +244,7 @@ public class Main {
 			}
 
 			Hidden.init();
-			CarDisplayServerImpl server = new CarDisplayServerImpl(android.os.Process.myUid(), 1, "me.app.fermataX.auto.debug");
+			CarDisplayServerImpl server = new CarDisplayServerImpl(android.os.Process.myUid(), 1, "me.app.fermataX.auto");
 
 			int caps = server.capabilities();
 			System.out.println("CAPABILITIES=0x" + Integer.toHexString(caps));
