@@ -79,7 +79,6 @@
         android:id="@+id/dashboard_item_subtitle"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:alpha="0.62"
         android:ellipsize="end"
         android:gravity="start"
         android:maxLines="1"
