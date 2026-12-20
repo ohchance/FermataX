@@ -33,4 +33,15 @@ public class CarKeyboardOverlayTest {
 		assertTrue(source.contains("applyTheme()"));
 		assertFalse(source.contains("UI_MODE_NIGHT"));
 	}
+
+	@Test
+	public void keyboardIncludesHangulEnglishToggleKey() throws Exception {
+		java.nio.file.Path file = java.nio.file.Path.of("src/auto/java/me/app/fermatax/auto/CarKeyboardOverlay.java");
+		if (!java.nio.file.Files.isRegularFile(file)) {
+			file = java.nio.file.Path.of("fermata/src/auto/java/me/app/fermatax/auto/CarKeyboardOverlay.java");
+		}
+		String source = new String(java.nio.file.Files.readAllBytes(file), java.nio.charset.StandardCharsets.UTF_8);
+		assertTrue(source.contains("\"한/영\""));
+		assertTrue(source.contains("toggleLanguage()"));
+	}
 }

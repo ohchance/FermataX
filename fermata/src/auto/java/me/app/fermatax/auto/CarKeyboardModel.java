@@ -6,14 +6,17 @@ import android.view.inputmethod.EditorInfo;
 final class CarKeyboardModel {
 	static final String NUMBER_ROW = "1234567890";
 	static final String[] ALPHA_ROWS = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
+	static final String[] HANGUL_ROWS = {"ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔ", "ㅁㄴㅇㄹㅎㅗㅓㅏㅣ", "ㅋㅌㅊㅍㅠㅜㅡ"};
 	static final String[] SYMBOL_ROWS = {"@#$%&-+()/", "*\"':;!?_=\\", "<>[]{}~`^|"};
 	private static final long CAPS_LOCK_INTERVAL_MS = 350;
 
 	enum Mode {ALPHA, SYMBOLS}
+	enum Language {EN, KO}
 	enum ShiftState {OFF, ONCE, CAPS_LOCK}
 	enum Action {SEARCH, GO, DONE, NEXT, SEND, ENTER}
 
 	private Mode mode = Mode.ALPHA;
+	private Language language = Language.EN;
 	private ShiftState shiftState = ShiftState.OFF;
 	private long lastShiftTap;
 
@@ -21,18 +24,37 @@ final class CarKeyboardModel {
 		return mode;
 	}
 
+	Language getLanguage() {
+		return language;
+	}
+
 	ShiftState getShiftState() {
 		return shiftState;
 	}
 
+	String[] getAlphaRows() {
+		return (language == Language.KO) ? HANGUL_ROWS : ALPHA_ROWS;
+	}
+
 	void reset() {
+		reset(Language.EN);
+	}
+
+	void reset(Language initialLanguage) {
 		mode = Mode.ALPHA;
+		language = (initialLanguage == null) ? Language.EN : initialLanguage;
 		shiftState = ShiftState.OFF;
 		lastShiftTap = 0;
 	}
 
 	void toggleMode() {
 		mode = (mode == Mode.ALPHA) ? Mode.SYMBOLS : Mode.ALPHA;
+		shiftState = ShiftState.OFF;
+	}
+
+	void toggleLanguage() {
+		language = (language == Language.EN) ? Language.KO : Language.EN;
+		mode = Mode.ALPHA;
 		shiftState = ShiftState.OFF;
 	}
 
@@ -49,10 +71,20 @@ final class CarKeyboardModel {
 	}
 
 	String applyShift(char value) {
-		if (!Character.isLetter(value) || (shiftState == ShiftState.OFF)) {
+		if (shiftState == ShiftState.OFF) {
 			return String.valueOf(value);
 		}
-		return String.valueOf(Character.toUpperCase(value));
+		return switch (value) {
+			case 'ㅂ' -> "ㅃ";
+			case 'ㅈ' -> "ㅉ";
+			case 'ㄷ' -> "ㄸ";
+			case 'ㄱ' -> "ㄲ";
+			case 'ㅅ' -> "ㅆ";
+			case 'ㅐ' -> "ㅒ";
+			case 'ㅔ' -> "ㅖ";
+			default -> Character.isLetter(value) ?
+					String.valueOf(Character.toUpperCase(value)) : String.valueOf(value);
+		};
 	}
 
 	void characterTyped(char value) {

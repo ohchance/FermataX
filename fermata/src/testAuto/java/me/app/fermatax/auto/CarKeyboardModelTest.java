@@ -25,10 +25,52 @@ public class CarKeyboardModelTest {
 
 		CarKeyboardModel model = new CarKeyboardModel();
 		assertEquals(CarKeyboardModel.Mode.ALPHA, model.getMode());
+		assertEquals(CarKeyboardModel.Language.EN, model.getLanguage());
+		assertArrayEquals(CarKeyboardModel.ALPHA_ROWS, model.getAlphaRows());
 		model.toggleMode();
 		assertEquals(CarKeyboardModel.Mode.SYMBOLS, model.getMode());
 		model.toggleMode();
 		assertEquals(CarKeyboardModel.Mode.ALPHA, model.getMode());
+	}
+
+	@Test
+	public void languageToggleSwitchesBetweenEnglishAndKoreanAndResetsSymbols() {
+		assertArrayEquals(new String[] {"ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔ", "ㅁㄴㅇㄹㅎㅗㅓㅏㅣ", "ㅋㅌㅊㅍㅠㅜㅡ"},
+				CarKeyboardModel.HANGUL_ROWS);
+
+		CarKeyboardModel model = new CarKeyboardModel();
+		model.tapShift(1_000);
+		model.toggleMode();
+		assertEquals(CarKeyboardModel.Mode.SYMBOLS, model.getMode());
+
+		model.toggleLanguage();
+		assertEquals(CarKeyboardModel.Language.KO, model.getLanguage());
+		assertEquals(CarKeyboardModel.Mode.ALPHA, model.getMode());
+		assertEquals(CarKeyboardModel.ShiftState.OFF, model.getShiftState());
+		assertArrayEquals(CarKeyboardModel.HANGUL_ROWS, model.getAlphaRows());
+
+		model.toggleLanguage();
+		assertEquals(CarKeyboardModel.Language.EN, model.getLanguage());
+		assertArrayEquals(CarKeyboardModel.ALPHA_ROWS, model.getAlphaRows());
+	}
+
+	@Test
+	public void shiftSupportsHangulDoubleConsonantsAndVowels() {
+		CarKeyboardModel model = new CarKeyboardModel();
+		model.toggleLanguage();
+		model.tapShift(1_000);
+		assertEquals("ㅃ", model.applyShift('ㅂ'));
+		assertEquals("ㅉ", model.applyShift('ㅈ'));
+		assertEquals("ㄸ", model.applyShift('ㄷ'));
+		assertEquals("ㄲ", model.applyShift('ㄱ'));
+		assertEquals("ㅆ", model.applyShift('ㅅ'));
+		assertEquals("ㅒ", model.applyShift('ㅐ'));
+		assertEquals("ㅖ", model.applyShift('ㅔ'));
+		assertEquals("ㅁ", model.applyShift('ㅁ'));
+		assertEquals("ㅏ", model.applyShift('ㅏ'));
+
+		model.characterTyped('ㅂ');
+		assertEquals(CarKeyboardModel.ShiftState.OFF, model.getShiftState());
 	}
 
 	@Test

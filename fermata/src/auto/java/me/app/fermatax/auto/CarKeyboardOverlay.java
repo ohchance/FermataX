@@ -58,6 +58,8 @@ final class CarKeyboardOverlay {
 	private EditText target;
 	private boolean submitOnEnter;
 	private CarKeyboardModel.Action inputAction;
+	private CarKeyboardModel.Language preferredLanguage;
+	private boolean composing;
 	private Runnable deleteRepeater;
 	private int deleteRepeatCount;
 	private int keyHeight;
@@ -129,7 +131,8 @@ final class CarKeyboardOverlay {
 		stopDeleteRepeat();
 		this.target = target;
 		this.submitOnEnter = submitOnEnter;
-		model.reset();
+		this.composing = false;
+		model.reset(resolveInitialLanguage(target));
 		inputAction = CarKeyboardModel.resolveAction(target.getImeOptions(), target.getInputType(),
 				target.getMaxLines() == 1, submitOnEnter);
 		CharSequence hint = target.getHint();
@@ -171,6 +174,7 @@ final class CarKeyboardOverlay {
 
 	void dismiss() {
 		stopDeleteRepeat();
+		composing = false;
 		if (view.getParent() instanceof ViewGroup parent) parent.removeView(view);
 		target = null;
 	}
@@ -229,9 +233,10 @@ final class CarKeyboardOverlay {
 		focusRows.clear();
 		addCharacterRow(CarKeyboardModel.NUMBER_ROW, 0);
 		if (model.getMode() == CarKeyboardModel.Mode.ALPHA) {
-			addCharacterRow(CarKeyboardModel.ALPHA_ROWS[0], 0);
-			addCharacterRow(CarKeyboardModel.ALPHA_ROWS[1], 0.5f);
-			addAlphaBottomRow();
+			String[] alphaRows = model.getAlphaRows();
+			addCharacterRow(alphaRows[0], 0);
+			addCharacterRow(alphaRows[1], 0.5f);
+			addAlphaBottomRow(alphaRows[2]);
 		} else {
 			for (String row : CarKeyboardModel.SYMBOL_ROWS) addCharacterRow(row, 0);
 		}
@@ -249,7 +254,7 @@ final class CarKeyboardOverlay {
 			Button button = key(model.applyShift(character));
 			button.setOnClickListener(v -> {
 				CarKeyboardModel.ShiftState before = model.getShiftState();
-				append(model.applyShift(character));
+				typeCharacter(model.applyShift(character));
 				model.characterTyped(character);
 				if (before != model.getShiftState()) renderKeys();
 			});
@@ -261,9 +266,9 @@ final class CarKeyboardOverlay {
 		addRow(row, focus);
 	}
 
-	private void addAlphaBottomRow() {
+	private void addAlphaBottomRow(String bottomCharacters) {
 		LinearLayout row = row();
-		float total = 1.35f + CarKeyboardModel.ALPHA_ROWS[2].length() + 1.35f;
+		float total = 1.35f + bottomCharacters.length() + 1.35f;
 		FocusRow focus = new FocusRow(total);
 		float cursor = 0;
 
@@ -279,11 +284,11 @@ final class CarKeyboardOverlay {
 		focus.add(shift, cursor + 0.675f);
 		cursor += 1.35f;
 
-		for (char character : CarKeyboardModel.ALPHA_ROWS[2].toCharArray()) {
+		for (char character : bottomCharacters.toCharArray()) {
 			Button button = key(model.applyShift(character));
 			button.setOnClickListener(v -> {
 				CarKeyboardModel.ShiftState before = model.getShiftState();
-				append(model.applyShift(character));
+				typeCharacter(model.applyShift(character));
 				model.characterTyped(character);
 				if (before != model.getShiftState()) renderKeys();
 			});
@@ -316,12 +321,14 @@ final class CarKeyboardOverlay {
 
 	private void addControlRow() {
 		LinearLayout row = row();
-		float[] weights = {1.35f, 0.8f, 4.2f, 0.8f, 1.85f};
+		float[] weights = {1.2f, 1.05f, 0.7f, 3.6f, 0.7f, 1.75f};
 		FocusRow focus = new FocusRow(9f);
 		float cursor = 0;
 
-		Button mode = modifier(model.getMode() == CarKeyboardModel.Mode.ALPHA ? "?123" : "ABC");
+		Button mode = modifier(model.getMode() == CarKeyboardModel.Mode.ALPHA ? "?123"
+				: (model.getLanguage() == CarKeyboardModel.Language.KO ? "한글" : "ABC"));
 		mode.setOnClickListener(v -> {
+			composing = false;
 			model.toggleMode();
 			renderKeys();
 		});
@@ -329,24 +336,37 @@ final class CarKeyboardOverlay {
 		focus.add(mode, cursor + (weights[0] / 2));
 		cursor += weights[0];
 
+		boolean koActive = (model.getMode() == CarKeyboardModel.Mode.ALPHA) &&
+				(model.getLanguage() == CarKeyboardModel.Language.KO);
+		Button lang = modifier("한/영", koActive);
+		lang.setOnClickListener(v -> {
+			composing = false;
+			model.toggleLanguage();
+			if (!isAsciiPreferred(target)) preferredLanguage = model.getLanguage();
+			renderKeys();
+		});
+		row.addView(lang, keyParams(weights[1]));
+		focus.add(lang, cursor + (weights[1] / 2));
+		cursor += weights[1];
+
 		Button comma = key(",");
 		comma.setOnClickListener(v -> append(","));
-		row.addView(comma, keyParams(weights[1]));
-		focus.add(comma, cursor + (weights[1] / 2));
-		cursor += weights[1];
+		row.addView(comma, keyParams(weights[2]));
+		focus.add(comma, cursor + (weights[2] / 2));
+		cursor += weights[2];
 
 		Button space = key(activity.getString(R.string.car_keyboard_space));
 		space.setTextSize(13);
 		space.setOnClickListener(v -> append(" "));
-		row.addView(space, keyParams(weights[2]));
-		focus.add(space, cursor + (weights[2] / 2));
-		cursor += weights[2];
+		row.addView(space, keyParams(weights[3]));
+		focus.add(space, cursor + (weights[3] / 2));
+		cursor += weights[3];
 
 		Button period = key(".");
 		period.setOnClickListener(v -> append("."));
-		row.addView(period, keyParams(weights[3]));
-		focus.add(period, cursor + (weights[3] / 2));
-		cursor += weights[3];
+		row.addView(period, keyParams(weights[4]));
+		focus.add(period, cursor + (weights[4] / 2));
+		cursor += weights[4];
 
 		Button action = primary(actionLabel(inputAction));
 		action.setOnClickListener(v -> performAction());
@@ -360,8 +380,8 @@ final class CarKeyboardOverlay {
 			}
 			return true;
 		});
-		row.addView(action, keyParams(weights[4]));
-		focus.add(action, cursor + (weights[4] / 2));
+		row.addView(action, keyParams(weights[5]));
+		focus.add(action, cursor + (weights[5] / 2));
 		addRow(row, focus);
 	}
 
@@ -460,19 +480,19 @@ final class CarKeyboardOverlay {
 	private void applyTheme() {
 		boolean glass = isGlassTheme();
 		boolean night = isGlassNight();
-		view.setBackgroundColor(glass ? (night ? 0xB807111D : 0x88303E4D) : 0xB807111D);
+		view.setBackgroundColor(glass ? (night ? 0xD907111D : 0xCC303E4D) : 0xD907111D);
 		panel.setBackground(panelBg());
 		value.setBackground(inputBg());
-		title.setTextColor(glass ? (night ? 0xFFE2E8F0 : 0xFF15181A) : 0xFFE2E8F0);
+		title.setTextColor(glass ? (night ? 0xFFFFFFFF : 0xFF15181A) : 0xFFFFFFFF);
 		value.setTextColor(glass ? (night ? Color.WHITE : 0xFF15181A) : Color.WHITE);
-		int tbFilter = glass ? (night ? 0xFFE5EDF7 : 0xFF15181A) : 0xFFE5EDF7;
+		int tbFilter = glass ? (night ? 0xFFFFFFFF : 0xFF15181A) : 0xFFFFFFFF;
 		voice.setColorFilter(tbFilter);
 		paste.setColorFilter(tbFilter);
 		clear.setColorFilter(tbFilter);
 		cancel.setColorFilter(tbFilter);
 		Drawable tbBg = glass ?
-				(night ? keyBg(0x2BFFFFFF, 0x8000E5FF, 0x5000E5FF, 0x20FFFFFF, 0x8000E5FF) :
-						keyBg(0xFFDDE3EA, 0x80007A87, 0x50007A87, 0x20000000, 0x80007A87)) :
+				(night ? keyBg(0xFF233242, 0xFF2A4A5E, 0xFF335C73, 0x55FFFFFF, 0xFF00E5FF) :
+						keyBg(0xFFDDE3EA, 0x80007A87, 0x50007A87, 0x33000000, 0xFF007A87)) :
 				keyBg(0xFF1C3044, 0xFF315673, 0xFF3E6888, 0xFF42617E, 0xFF8CC7EA);
 		voice.setBackground(tbBg);
 		paste.setBackground(tbBg);
@@ -489,12 +509,12 @@ final class CarKeyboardOverlay {
 		boolean glass = isGlassTheme();
 		boolean night = isGlassNight();
 		if (glass) {
-			button.setTextColor(night ? 0xFFF3F7FB : 0xFF15181A);
+			button.setTextColor(night ? 0xFFFFFFFF : 0xFF15181A);
 			button.setBackground(night ?
-					keyBg(0x26FFFFFF, 0x8000E5FF, 0x4000E5FF, 0x20FFFFFF, 0x8000E5FF) :
-					keyBg(0xFFFFFFFF, 0x80007A87, 0x40007A87, 0x20000000, 0x80007A87));
+					keyBg(0xFF233242, 0xFF2A4A5E, 0xFF335C73, 0x55FFFFFF, 0xFF00E5FF) :
+					keyBg(0xFFFFFFFF, 0xFFE2F4F6, 0xFFCDECEF, 0x33000000, 0xFF007A87));
 		} else {
-			button.setTextColor(0xFFF3F7FB);
+			button.setTextColor(0xFFFFFFFF);
 			button.setBackground(keyBg(0xFF203348, 0xFF315673, 0xFF3E6888, 0xFF42617E, 0xFF8CC7EA));
 		}
 		button.setGravity(CENTER);
@@ -508,18 +528,30 @@ final class CarKeyboardOverlay {
 	}
 
 	private Button modifier(String text) {
+		return modifier(text, false);
+	}
+
+	private Button modifier(String text, boolean selected) {
 		Button button = key(text);
 		button.setTextSize(13);
 		button.setTypeface(Typeface.DEFAULT_BOLD);
 		boolean glass = isGlassTheme();
 		boolean night = isGlassNight();
 		if (glass) {
-			button.setTextColor(night ? 0xFFF3F7FB : 0xFF15181A);
-			button.setBackground(night ?
-					keyBg(0x38FFFFFF, 0x8000E5FF, 0x5000E5FF, 0x20FFFFFF, 0x8000E5FF) :
-					keyBg(0xFFDDE3EA, 0x80007A87, 0x50007A87, 0x20000000, 0x80007A87));
+			if (selected) {
+				int selColor = night ? 0xFF00E5FF : 0xFF007A87;
+				button.setTextColor(night ? 0xFF000000 : 0xFFFFFFFF);
+				button.setBackground(keyBg(selColor, selColor, selColor, selColor, selColor));
+			} else {
+				button.setTextColor(night ? 0xFFFFFFFF : 0xFF15181A);
+				button.setBackground(night ?
+						keyBg(0xFF2D4054, 0xFF2A4A5E, 0xFF335C73, 0x60FFFFFF, 0xFF00E5FF) :
+						keyBg(0xFFDDE3EA, 0x80007A87, 0x50007A87, 0x33000000, 0xFF007A87));
+			}
 		} else {
-			button.setBackground(keyBg(0xFF2B3E51, 0xFF3C607B, 0xFF496E8B, 0xFF42617E, 0xFF8CC7EA));
+			button.setBackground(selected ?
+					keyBg(0xFF087FB9, 0xFF1596D3, 0xFF25A7E2, 0xFF42617E, 0xFF8CC7EA) :
+					keyBg(0xFF2B3E51, 0xFF3C607B, 0xFF496E8B, 0xFF42617E, 0xFF8CC7EA));
 		}
 		return button;
 	}
@@ -547,7 +579,7 @@ final class CarKeyboardOverlay {
 		button.setImageResource(icon);
 		boolean glass = isGlassTheme();
 		boolean night = isGlassNight();
-		int iconColor = glass ? (night ? 0xFFF3F7FB : 0xFF15181A) : 0xFFF3F7FB;
+		int iconColor = glass ? (night ? 0xFFFFFFFF : 0xFF15181A) : 0xFFFFFFFF;
 		button.setColorFilter(iconColor);
 		button.setContentDescription(activity.getString(description));
 		button.setPadding(dp(12), dp(12), dp(12), dp(12));
@@ -559,8 +591,8 @@ final class CarKeyboardOverlay {
 				button.setBackground(keyBg(selColor, selColor, selColor, selColor, selColor));
 			} else {
 				button.setBackground(night ?
-						keyBg(0x38FFFFFF, 0x8000E5FF, 0x5000E5FF, 0x20FFFFFF, 0x8000E5FF) :
-						keyBg(0xFFDDE3EA, 0x80007A87, 0x50007A87, 0x20000000, 0x80007A87));
+						keyBg(0xFF2D4054, 0xFF2A4A5E, 0xFF335C73, 0x60FFFFFF, 0xFF00E5FF) :
+						keyBg(0xFFDDE3EA, 0x80007A87, 0x50007A87, 0x33000000, 0xFF007A87));
 			}
 		} else {
 			button.setBackground(selected ?
@@ -576,14 +608,14 @@ final class CarKeyboardOverlay {
 		button.setImageResource(icon);
 		boolean glass = isGlassTheme();
 		boolean night = isGlassNight();
-		button.setColorFilter(glass ? (night ? 0xFFE5EDF7 : 0xFF15181A) : 0xFFE5EDF7);
+		button.setColorFilter(glass ? (night ? 0xFFFFFFFF : 0xFF15181A) : 0xFFFFFFFF);
 		button.setContentDescription(activity.getString(description));
 		button.setPadding(dp(9), dp(9), dp(9), dp(9));
 		button.setFocusable(true);
 		if (glass) {
 			button.setBackground(night ?
-					keyBg(0x2BFFFFFF, 0x8000E5FF, 0x5000E5FF, 0x20FFFFFF, 0x8000E5FF) :
-					keyBg(0xFFDDE3EA, 0x80007A87, 0x50007A87, 0x20000000, 0x80007A87));
+					keyBg(0xFF233242, 0xFF2A4A5E, 0xFF335C73, 0x55FFFFFF, 0xFF00E5FF) :
+					keyBg(0xFFDDE3EA, 0x80007A87, 0x50007A87, 0x33000000, 0xFF007A87));
 		} else {
 			button.setBackground(keyBg(0xFF1C3044, 0xFF315673, 0xFF3E6888, 0xFF42617E, 0xFF8CC7EA));
 		}
@@ -607,19 +639,38 @@ final class CarKeyboardOverlay {
 		};
 	}
 
+	private void typeCharacter(String text) {
+		if ((text.length() == 1) && HangulComposer.isHangulJamo(text.charAt(0))) {
+			appendHangul(text.charAt(0));
+		} else {
+			append(text);
+		}
+	}
+
 	private void append(String text) {
 		if (target == null) return;
+		composing = false;
 		int selection = CarKeyboardEditor.insert(target.getText(), target.getSelectionStart(),
 				target.getSelectionEnd(), text);
 		target.setSelection(selection);
 		value.setText(displayValue());
 	}
 
+	private void appendHangul(char jamo) {
+		if (target == null) return;
+		CarKeyboardEditor.EditResult result = CarKeyboardEditor.insertHangul(target.getText(),
+				target.getSelectionStart(), target.getSelectionEnd(), composing, jamo);
+		composing = result.composing;
+		target.setSelection(result.cursor);
+		value.setText(displayValue());
+	}
+
 	private void delete() {
 		if (target == null) return;
-		int selection = CarKeyboardEditor.deleteBackward(target.getText(),
-				target.getSelectionStart(), target.getSelectionEnd());
-		target.setSelection(selection);
+		CarKeyboardEditor.EditResult result = CarKeyboardEditor.deleteBackward(target.getText(),
+				target.getSelectionStart(), target.getSelectionEnd(), composing);
+		composing = result.composing;
+		target.setSelection(result.cursor);
 		value.setText(displayValue());
 	}
 
@@ -634,9 +685,37 @@ final class CarKeyboardOverlay {
 
 	private void setText(String text) {
 		if (target == null) return;
+		composing = false;
 		target.setText(text);
 		target.setSelection(target.getText().length());
 		value.setText(displayValue());
+	}
+
+	private CarKeyboardModel.Language resolveInitialLanguage(EditText input) {
+		if (isAsciiPreferred(input)) return CarKeyboardModel.Language.EN;
+		if (preferredLanguage != null) return preferredLanguage;
+		try {
+			String lang = activity.getResources().getConfiguration().getLocales().get(0).getLanguage();
+			if ("ko".equalsIgnoreCase(lang)) return CarKeyboardModel.Language.KO;
+		} catch (Throwable ignored) {
+		}
+		return CarKeyboardModel.Language.EN;
+	}
+
+	private static boolean isAsciiPreferred(EditText input) {
+		if (input == null) return false;
+		int type = input.getInputType();
+		if (isPasswordInputType(type)) return true;
+		int inputClass = type & InputType.TYPE_MASK_CLASS;
+		if ((inputClass == InputType.TYPE_CLASS_NUMBER) ||
+				(inputClass == InputType.TYPE_CLASS_PHONE)) return true;
+		if (inputClass == InputType.TYPE_CLASS_TEXT) {
+			int variation = type & InputType.TYPE_MASK_VARIATION;
+			return (variation == InputType.TYPE_TEXT_VARIATION_URI) ||
+					(variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS) ||
+					(variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS);
+		}
+		return false;
 	}
 
 	private void performAction() {
@@ -688,8 +767,8 @@ final class CarKeyboardOverlay {
 	private GradientDrawable panelBg() {
 		if (isGlassTheme()) {
 			boolean night = isGlassNight();
-			int bg = night ? 0xE6141E28 : 0xF5F0F4F8;
-			int stroke = night ? 0x26FFFFFF : 0x1A000000;
+			int bg = night ? 0xF5111923 : 0xFAF4F7FA;
+			int stroke = night ? 0x38FFFFFF : 0x24000000;
 			GradientDrawable drawable = shape(bg, stroke);
 			drawable.setCornerRadii(new float[] {dp(14), dp(14), dp(14), dp(14), 0, 0, 0, 0});
 			return drawable;
@@ -702,8 +781,8 @@ final class CarKeyboardOverlay {
 	private GradientDrawable inputBg() {
 		if (isGlassTheme()) {
 			boolean night = isGlassNight();
-			int bg = night ? 0x26181C1E : 0xFFFFFFFF;
-			int stroke = night ? 0x20FFFFFF : 0x20000000;
+			int bg = night ? 0xFF1A232D : 0xFFFFFFFF;
+			int stroke = night ? 0x38FFFFFF : 0x2A000000;
 			return shape(bg, stroke);
 		}
 		return shape(0xFF14263A, 0xFF436887);
